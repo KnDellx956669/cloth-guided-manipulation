@@ -1,0 +1,38 @@
+dataset:
+  folder: "data/perception_data"
+  
+  # Number of episodes and timesteps
+  n_episode: 1000
+  n_timestep: 10
+  
+  # Screen resolution
+  screen_width: 224
+  screen_height: 224
+  
+  # Cloth parameters
+  cloth_size: 1.0
+  cloth_resolution: 20              # Particles per side
+  num_cloth_keypoints: 16           # Keypoints to extract
+  
+  # Ball parameters
+  ball_radius: 0.1
+  ball_mass: 0.1
+  
+  # Rod parameters
+  rod_radius: 0.02
+  rod_height_min: 0.0
+  rod_height_max: 1.0
+  rod_speed: 0.1                    # Max speed per step
+  
+  # Camera parameters
+  cam_idx: 0
+  cam_distance: 2.0
+  cam_height: 2.0
+  
+  # Simulation parameters
+  dt: 0.01667                       # 1/60 Hz
+  substeps: 4
+  headless: True                    # No rendering window
+  
+  # Data generation parameters
+  num_worker: 4                     # Number of parallel workers

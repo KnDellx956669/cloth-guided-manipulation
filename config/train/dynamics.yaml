@@ -1,0 +1,159 @@
+dataset:
+  folder: "data/dynamics_data"
+  
+  # Dataset parameters (from original gnn_dyn.yaml)
+  init_pos: 'spread'                 # initialization: 'spread', 'rand_blob', 'rand_spread'
+  global_scale: 24
+  n_episode: 2000
+  n_timestep: 10
+  obj: "carrots"
+  particle_r: 0.125
+  cam_idx: 0
+  wkspc_w: 5.0
+  headless: true
+  cont_motion: false
+  robot_type: 'franka'               # 'franka' or 'kinova'
+  
+  # State representation: 'explicit' or 'particle'
+  # 'explicit': concatenate ball position + cloth keypoints
+  # 'particle': all particles as point cloud
+  state_representation: "explicit"
+  
+  # Batch and loading
+  batch_size: 4                      # from original gnn_dyn (4)
+  num_workers: 5                     # from original gnn_dyn (5)
+  pin_memory: true
+  
+  # For explicit: (3 + K*3,) where K=16 -> 51-dimensional
+  # For particle: (N*3,) where N=400 -> 1200-dimensional
+  state_dim: 51                      # Only used for explicit mode
+  action_dim: 4                      # 4 rods with continuous height control
+  
+  # Train/valid split
+  train_valid_ratio: 0.9
+
+model:
+  # Dynamics network type: 'mlp', 'gnn', 'transformer'
+  type: "gnn"                        # default to GNN for particle-based learning
+  
+  # Common settings
+  state_dim: 51                      # Input state dimension
+  action_dim: 4                      # Input action dimension
+  output_dim: 51                     # Output state dimension
+  output_delta: false                # Predict delta or absolute state (from add_delta)
+  
+  # GNN architecture (primary choice for dynamics)
+  gnn:
+    num_layers: 3
+    hidden_dim: 64                   # from nf_hidden in original
+    num_edge_features: 8
+    num_node_features: 3             # x, y, z
+    edge_threshold: 0.3
+    k_neighbors: 8
+    dropout: 0.1
+  
+  # MLP architecture (alternative)
+  mlp:
+    hidden_dims: [256, 256, 256]
+    activation: "relu"
+    dropout: 0.1
+  
+  # Transformer architecture (for sequential prediction)
+  transformer:
+    num_layers: 4
+    num_heads: 8
+    hidden_dim: 256
+    ff_dim: 512
+    dropout: 0.1
+    max_seq_len: 20                  # Maximum sequence length
+
+train:
+  # Dataset configuration
+  data_root: "data/dynamics_data"
+  random_seed: 42
+  
+  # Training parameters (from original gnn_dyn.yaml)
+  n_epoch: 2000
+  learning_rate: 0.001               # from original lr
+  adam_beta1: 0.9
+  
+  # Optimizer settings
+  optimizer: "adam"
+  adam:
+    beta1: 0.9
+    beta2: 0.999
+    eps: 1.0e-8
+    weight_decay: 1.0e-5
+  
+  sgd:
+    momentum: 0.9
+    weight_decay: 1.0e-5
+  
+  # Loss function
+  loss_fn: "mse"                     # 'mse', 'l1', 'smooth_l1', 'huber'
+  
+  # Regularization (from original)
+  lam_reg: 2.0e-4                    # L2 regularization
+  lam_sp: 1.0e-2                     # Spatial regularization (from original)
+  
+  # Learning rate scheduler
+  lr_scheduler:
+    type: "StepLR"
+    enabled: true
+    step_size: 1000                  # epochs
+    gamma: 0.1                       # decay factor
+    factor: 0.1                      # for ReduceLROnPlateau
+    patience: 10                     # for ReduceLROnPlateau
+    threshold_mode: 'rel'
+    cooldown: 0
+  
+  # Multi-step rollout evaluation (from original)
+  n_history: 1                       # history steps to use
+  n_rollout: 5                       # steps to rollout for evaluation
+  rollout_decay: 1.0                 # decay factor for rollout
+  eval_rollout: true
+  eval_rollout_steps: [1, 5]
+  
+  # Logging and checkpointing
+  log_per_iter: 50                   # log every N iterations
+  ckp_per_iter: 1000                # save checkpoint every N iterations
+  
+  # Resume training
+  resume_epoch: -1                   # -1 means start from scratch
+  resume_iter: -1
+  
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 100
+    min_delta: 1.0e-4
+
+# Particle-specific settings (for GNN with particle representation)
+particle:
+  # Network feature dimensions (from original)
+  nf_effect: 64                      # effect feature dimension
+  nf_hidden: 64                      # hidden feature dimension
+  
+  # Adjacency and connectivity
+  adj_thresh: 0.08                   # adjacency threshold (from original)
+  
+  # Delta prediction
+  add_delta: false                   # whether to add delta (from original)
+  
+  # Resume checkpoint for particle encoder
+  resume:
+    active: false
+    epoch: 0
+    iter: 0
+    folder: null
+
+# Data augmentation
+augmentation:
+  enabled: false                     # less augmentation for dynamics
+  state_noise: 0.001                 # Gaussian noise on state
+  action_noise: 0.001                # Gaussian noise on action
+  temporal_dropout: 0.1              # Probability to skip frames
+
+# Device settings
+device: "cuda"
+mixed_precision: false

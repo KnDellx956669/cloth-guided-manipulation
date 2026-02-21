@@ -1,98 +1,145 @@
-dataset:
-  init_pos: 'rand_spread'
-  # initialization options:
-  # - 'rand_blob': random blob-shape object pile
-  # - 'rand_spread': random spreaded object pile
-  # - 'rand_sparse_spread': random sparse spreaded object pile
-  global_scale: 24 # 12 (ball, coffee); 24 (carrots, capsule)
-  obj: "carrots" # "coffee"; "ball"; "capsule"; "carrots"; "coffee_capsule"
-  particle_r: 0.125 # control the particle size of underlying simulation
-  cam_idx: 0
-  num_worker: 1
-  wkspc_w: 5.0 # 2.5 (coffee, ball); 5.0 (carrots, capsule)
-  headless: False
-  cont_motion: False # whether the robot action is continuous
-  robot_type: 'franka' # kinova; franka
+environment:
+  # IsaacSim environment settings for cloth manipulation with 4 rods
+  simulator: "isaac"                 # 'isaac' or 'pybullet' (fallback)
+  mode: "rgb_d"                      # 'rgb_d', 'particles', 'kinesthetic'
+  
+  # Cloth parameters
+  cloth_size: 1.0                    # Size of cloth in meters
+  cloth_resolution: 20               # Particles per side (20x20 = 400)
+  cloth_damping: 0.9
+  
+  # Ball parameters
+  ball_radius: 0.1
+  ball_mass: 0.1
+  
+  # Rod parameters (4 vertical rods)
+  num_rods: 4
+  rod_radius: 0.02
+  rod_height_range: [0.0, 1.0]       # Min and max height
+  rod_height_init: 0.5               # Initial height
+  
+  # Camera parameters
+  image_size: [224, 224]
+  cam_distance: 2.0
+  cam_height: 2.0
+  
+  # Simulation settings
+  dt: 0.01667                        # 1/60 Hz
+  substeps: 4
+  gravity: [0.0, 0.0, -9.8]
+  headless: true                     # No rendering window
+
+perception:
+  # Perception network for RGB-D -> state mapping
+  enabled: true
+  model_path: "model/perception_net.py"
+  checkpoint: "checkpoints/perception_best.pth"
+  input_mode: "rgb_d"                # 'rgb_d' or 'rgb'
+  output_mode: "explicit"            # 'explicit': [ball_pos (3), cloth_keypoints (16*3)]
+  
+  # Inference settings
+  inference_device: "cuda"           # 'cuda' or 'cpu'
+  batch_size: 1
+
+dynamics:
+  # Dynamics network for state transition prediction
+  enabled: true
+  model_path: "model/dynamics_net.py"
+  checkpoint: "checkpoints/dynamics_best.pth"
+  model_type: "mlp"                  # 'mlp', 'gnn', 'transformer'
+  state_representation: "explicit"   # 'explicit' or 'particle'
+  output_delta: true                 # Predict delta or absolute state
+  state_dim: 51                      # explicit mode: 3 + 16*3
+  num_particles: 401                 # particle mode: ball + cloth particles
+  mlp_hidden_dims: [256, 256, 256]
+  gnn_layers: 3
+  gnn_hidden_dim: 64
+  gnn_k: 8
+  transformer_hidden_dim: 128
+  transformer_heads: 4
+  transformer_layers: 2
+  transformer_dropout: 0.1
+  
+  # Inference settings
+  inference_device: "cuda"           # 'cuda' or 'cpu'
+  batch_size: 1
 
 mpc:
-  sigma: 0.3
-  model_folder: "2023-01-28-10-42-05-114323" # unifying density [15., 6500.]
-  iter_num: 1000
+  # MPC planning parameters
+  planning_horizon: 20               # Number of steps to plan ahead
+  num_samples: 100                   # Number of action samples (for MPPI/CEM)
+  
+  # Optimizer choice: 'gd' (gradient descent), 'mppi' (model predictive path integral)
+  optimizer: "gd"
+  
+  # Gradient Descent settings
+  gd:
+    learning_rate: 0.05
+    num_iterations: 200
+    momentum: 0.9
+    gradient_clip: 10.0
+  
+  # MPPI settings
+  mppi:
+    temperature: 0.1                 # Controls exploration-exploitation
+    num_iterations: 200
+    beta: 0.7                        # Filter coefficient for trajectory updates
+  
+  # Action constraints
+  action_bounds:
+    min: [-0.1, -0.1, -0.1, -0.1]    # Min delta height for each rod
+    max: [0.1, 0.1, 0.1, 0.1]        # Max delta height for each rod
+  
+  # Action smoothing
+  action_smoothing: true
+  smoothing_weight: 0.1
+  
+  # Computational constraints
+  time_limit_ms: 2000                # Maximum planning time per step
+  use_gpu: true
 
-  mppi: # model predictive path integral
-  #   n_update_iter_init: 200   # optimization steps for the first update ~ planning
-  #   n_update_iter: 200         # optimization steps for the subsequent updates
-    beta_filter: 0.7
-    reward_weight: 0.1
+reward:
+  # Reward function configuration
+  type: "balanced"                   # 'reach', 'coverage', 'image_matching', 'balanced'
+  
+  # Reward weights (from isaac_rewards.py)
+  weights:
+    reach: 0.7                       # Ball reaching goal
+    coverage: 0.3                    # Cloth configuration matching
+    height_penalty: -0.05            # Penalize low cloth
+    collision_penalty: -0.2          # Penalize ball-cloth collision
+    smooth_penalty: -0.02            # Smooth action penalty
+    action_penalty: -0.005           # Action magnitude penalty
+  
+  # Goal specification
+  goal:
+    type: "position"                 # 'position', 'shape', 'image'
+    ball_target: [0.5, 0.5, 0.5]    # Target position for ball
+    cloth_target_keypoints: null     # Target keypoints (loaded from file if specified)
+  
+  # Reward shaping options
+  use_shaped_reward: true
+  shaping_temperature: 1.0
 
-  # cem:  # cross entropy method
+# Logging and visualization
+logging:
+  log_dir: "logs/mpc"
+  log_level: "info"                  # 'debug', 'info', 'warning'
+  save_trajectories: true
+  save_images: true
+  image_format: "png"
 
-  gd:   # gradient descent
-  #   n_update_iter_init: 100    # optimization steps for the first update ~ planning
-  #   n_update_iter: 100         # optimization steps for the subsequent updates
-    beta_filter: 0.7
-    lr: 0.05
+# Evaluation settings
+eval:
+  num_episodes: 10
+  max_steps: 200
+  save_video: true
+  video_fps: 30
+  eval_reward_only: false            # Only compute reward, no rendering
 
-  # MPC param
-  n_mpc: 20
-  n_look_ahead: 1
-  n_sample: 50 # 100 on server!
-  n_update_iter: 200
-  gd_loop: 1
-  mpc_type: 'GD'
-  time_lim: 2000 # unit: ms per step
-  task:
-    type: 'target_shape' # 'target_control'; 'target_shape'
-    # target_control: push objects to [goal_row, goal_col] with radius goal_r
-    # e.g. (500, 140, 50); (360, 360, 100)
-    # target_shape: push objects to target_char
-    goal_row: 360
-    goal_col: 360
-    goal_r: 75
-    target_char: 'I'
-  res_sel:
-    active: True
-    model_folder: '2023-01-30-16-17-30-292500' # data_gp_param_0130; MSELoss; -1
-    iter_num: -1
-
-train_res_cls:
-  model_type: "classifier" # "classifier" or "regressor"
-  random_seed: 42
-  # data_root: "data_gp_param_0130/all" # 1433
-  data_root: "data_cnn_res_rand" # 2760
-  # data_root: "data_cnn_res_same_init" # 20
-  num_data: 2760
-  train_valid_ratio: 0.9
-  state_h: 224
-  state_w: 224
-  res_dim: 6
-  batch_size: 16
-  num_worker: 10
-  n_epoch: 2000
-  adam_beta1: 0.9
-  lr: 0.00001
-  lr_scheduler:
-    type: "StepLR"
-    enabled: True
-    step_size: 1000 # epochs
-    gamma: 0.1 # reduce LR by this factor
-    factor: 0.1 # ReduceLROnPlateau
-    patience: 10 # ReduceLROnPlateau
-    threshold_mode: 'rel' # ReduceLROnPlateau
-    cooldown: 0 # ReduceLROnPlateau
-  lam_reg: 2e-4
-  log_per_iter: 50
-  ckp_per_iter: 1000
-
-train:
-  n_history: 1
-  n_rollout: 5
-  particle:
-    nf_effect: 64
-    resume:
-      active: False
-      epoch: 0
-      iter: 0
-      folder: 'None'
-    adj_thresh: 0.08
-    add_delta: False
+# Debug settings
+debug:
+  enabled: false
+  verbose: false
+  save_debug_info: false
+  plot_trajectories: false
