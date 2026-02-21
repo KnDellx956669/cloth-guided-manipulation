@@ -15,7 +15,6 @@ COPY . .
 
 RUN pip install --no-cache-dir \
     torchvision \
-    pybullet \
     opencv-python \
     matplotlib \
     gym \
@@ -29,3 +28,4 @@ RUN pip install --no-cache-dir \
     scikit-optimize
 
 CMD ["bash"]
+

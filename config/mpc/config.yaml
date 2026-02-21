@@ -1,6 +1,6 @@
 environment:
   # IsaacSim environment settings for cloth manipulation with 4 rods
-  simulator: "isaac"                 # 'isaac' or 'pybullet' (fallback)
+  simulator: "isaac"                 # isaac
   mode: "rgb_d"                      # 'rgb_d', 'particles', 'kinesthetic'
   
   # Cloth parameters
