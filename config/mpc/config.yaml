@@ -1,0 +1,173 @@
+scene:
+  square_size: 0.5                  # 4 rods form a 0.5m x 0.5m square
+  cloth_size: 0.5                   # Cloth spans the same square footprint
+  cloth_resolution: 20
+  rod_radius: 0.02
+  rod_geometry_height: 0.5
+  rod_height_init: 0.5
+  rod_height_min: 0.0
+  rod_height_max: 1.0
+  cloth_height: 0.5
+  ball_radius: 0.1
+  ball_mass: 0.1
+  camera_position: [0.0, 0.0, 2.0]
+  camera_target: [0.0, 0.0, 0.5]
+
+env:
+  headless: true
+  image_size: [224, 224]
+  rod_speed: 0.1
+  action_dim: 4
+  num_rods: 4
+  mode: "rgb_d"
+
+sim:
+  dt: 0.01667
+  substeps: 4
+  gravity: [0.0, 0.0, -9.8]
+
+environment:
+  # IsaacSim environment settings for cloth manipulation with 4 rods
+  simulator: "isaac"                 # isaac
+  mode: "rgb_d"                      # 'rgb_d', 'particles', 'kinesthetic'
+  
+  # Cloth parameters
+  cloth_size: 0.5                    # Size of cloth in meters
+  cloth_resolution: 20               # Particles per side (20x20 = 400)
+  cloth_damping: 0.9
+  
+  # Ball parameters
+  ball_radius: 0.1
+  ball_mass: 0.1
+  
+  # Rod parameters (4 vertical rods)
+  num_rods: 4
+  rod_radius: 0.02
+  rod_height_range: [0.0, 1.0]       # Min and max height
+  rod_height_init: 0.5               # Initial height
+  
+  # Camera parameters
+  image_size: [224, 224]
+  cam_distance: 2.0
+  cam_height: 2.0
+  
+  # Simulation settings
+  dt: 0.01667                        # 1/60 Hz
+  substeps: 4
+  gravity: [0.0, 0.0, -9.8]
+  headless: true                     # No rendering window
+
+perception:
+  # Perception network for RGB-D -> state mapping
+  enabled: true
+  model_path: "model/perception_net.py"
+  checkpoint: "checkpoints/perception_best.pth"
+  input_mode: "rgb_d"                # 'rgb_d' or 'rgb'
+  output_mode: "explicit"            # 'explicit': [ball_pos (3), cloth_keypoints (16*3)]
+  
+  # Inference settings
+  inference_device: "cuda"           # 'cuda' or 'cpu'
+  batch_size: 1
+
+dynamics:
+  # Dynamics network for state transition prediction
+  enabled: true
+  model_path: "model/dynamics_net.py"
+  checkpoint: "checkpoints/dynamics_best.pth"
+  model_type: "mlp"                  # 'mlp', 'gnn', 'transformer'
+  state_representation: "explicit"   # 'explicit' or 'particle'
+  output_delta: true                 # Predict delta or absolute state
+  state_dim: 51                      # explicit mode: 3 + 16*3
+  num_particles: 401                 # particle mode: ball + cloth particles
+  mlp_hidden_dims: [256, 256, 256]
+  gnn_layers: 3
+  gnn_hidden_dim: 64
+  gnn_k: 8
+  transformer_hidden_dim: 128
+  transformer_heads: 4
+  transformer_layers: 2
+  transformer_dropout: 0.1
+  
+  # Inference settings
+  inference_device: "cuda"           # 'cuda' or 'cpu'
+  batch_size: 1
+
+mpc:
+  # MPC planning parameters
+  planning_horizon: 20               # Number of steps to plan ahead
+  num_samples: 100                   # Number of action samples (for MPPI/CEM)
+  
+  # Optimizer choice: 'gd' (gradient descent), 'mppi' (model predictive path integral)
+  optimizer: "gd"
+  
+  # Gradient Descent settings
+  gd:
+    learning_rate: 0.05
+    num_iterations: 200
+    momentum: 0.9
+    gradient_clip: 10.0
+  
+  # MPPI settings
+  mppi:
+    temperature: 0.1                 # Controls exploration-exploitation
+    num_iterations: 200
+    beta: 0.7                        # Filter coefficient for trajectory updates
+  
+  # Action constraints
+  action_bounds:
+    min: [-0.1, -0.1, -0.1, -0.1]    # Min delta height for each rod
+    max: [0.1, 0.1, 0.1, 0.1]        # Max delta height for each rod
+  
+  # Action smoothing
+  action_smoothing: true
+  smoothing_weight: 0.1
+  
+  # Computational constraints
+  time_limit_ms: 2000                # Maximum planning time per step
+  use_gpu: true
+
+reward:
+  # Reward function configuration
+  type: "balanced"                   # 'reach', 'coverage', 'image_matching', 'balanced'
+  
+  # Reward weights (from isaac_rewards.py)
+  weights:
+    reach: 0.7                       # Ball reaching goal
+    coverage: 0.3                    # Cloth configuration matching
+    height_penalty: -0.05            # Penalize low cloth
+    collision_penalty: -0.2          # Penalize ball-cloth collision
+    smooth_penalty: -0.02            # Smooth action penalty
+    action_penalty: -0.005           # Action magnitude penalty
+  
+  # Goal specification
+  goal:
+    type: "position"                 # 'position', 'shape', 'image'
+    ball_target: [0.5, 0.5, 0.5]    # Target position for ball
+    cloth_target_keypoints: null     # Target keypoints (loaded from file if specified)
+  
+  # Reward shaping options
+  use_shaped_reward: true
+  shaping_temperature: 1.0
+
+# Logging and visualization
+logging:
+  log_dir: "logs/mpc"
+  log_level: "info"                  # 'debug', 'info', 'warning'
+  save_trajectories: true
+  save_images: true
+  image_format: "png"
+
+# Evaluation settings
+eval:
+  num_episodes: 10
+  max_steps: 200
+  save_video: true
+  video_fps: 30
+  eval_reward_only: false            # Only compute reward, no rendering
+
+# Debug settings
+debug:
+  enabled: false
+  verbose: false
+  save_debug_info: false
+  plot_trajectories: false

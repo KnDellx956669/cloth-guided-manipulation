@@ -1,0 +1,17 @@
+*.avi
+data/*
+checkpoints/*
+logs/*
+build/
+dist/
+*.egg-info
+*.png
+*.so
+*.prof
+*.profile
+*.mp4
+*.zip
+__pycache__/
+.vs/
+.vscode/
+

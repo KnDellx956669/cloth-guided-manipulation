@@ -1,0 +1,36 @@
+# Project Python dependencies converted from env.yaml
+#
+# Important:
+# - This file covers pip-installable packages.
+# - `pytorch-cuda=11.8` is a conda package and must be installed separately if you use conda.
+# - IsaacSim / IsaacLab are intentionally not included here; install them manually after the base env is ready.
+
+--extra-index-url https://download.pytorch.org/whl/cu118
+torch==2.1.2
+torchvision==0.16.2
+torchaudio==2.1.2
+
+numpy
+scipy
+pyyaml
+tqdm
+
+opencv-python
+pillow
+matplotlib
+
+beautifulsoup4
+lxml
+gdown
+
+open3d
+scikit-learn
+scikit-optimize
+
+gym==0.26.2
+dgl==2.1.0
+
+# If you are using conda, install this separately before pip requirements:
+#   conda install pytorch-cuda=11.8 -c pytorch -c nvidia
+
+# IsaacSim / IsaacLab manual install should be done later and is not part of this file.

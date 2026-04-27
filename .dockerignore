@@ -1,0 +1,15 @@
+.git
+.vs
+.vscode
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.so
+*.mp4
+*.avi
+*.png
+*.zip
+data
+checkpoints
+logs

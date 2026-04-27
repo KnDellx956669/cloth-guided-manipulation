@@ -1,0 +1,107 @@
+dataset:
+  folder: "data/perception_data"
+  
+  # Image parameters
+  image_size: [224, 224]
+  state_h: 224
+  state_w: 224
+  normalize: true
+  
+  # Data generation options (from original dataset)
+  init_pos: 'spread'                 # initialization: 'spread', 'rand_blob', 'rand_spread'
+  global_scale: 24                   # scaling factor for depth
+  obj: "carrots"                     # object type for data generation
+  particle_r: 0.125                  # particle size for simulation
+  cam_idx: 0
+  wkspc_w: 5.0                       # workspace width
+  headless: true                     # no rendering window
+  cont_motion: false                 # continuous motion
+  robot_type: 'franka'               # robot type: 'franka' or 'kinova'
+  
+  # Data loading
+  num_workers: 10
+  pin_memory: true
+
+model:
+  # CNN-based perception model for RGB-D -> state
+  type: "perception"                 # 'perception' or 'heatmap_perception'
+  backbone: "resnet18"               # CNN backbone
+  input_channels: 4                  # RGB-D (3 + 1 depth)
+  output_mode: "explicit"            # 'explicit' or 'latent'
+  
+  # Output dimensions
+  # Explicit: ball_pos (3) + cloth_keypoints (K*3)
+  # With K=16: 3 + 16*3 = 51
+  output_dim: 51
+  
+  # Network architecture
+  hidden_dim: 256
+  latent_dim: 128
+  dropout: 0.1
+
+train:
+  # Dataset configuration
+  data_root: "data/perception_data"
+  random_seed: 42
+  num_data: -1                       # -1 to use all data
+  train_valid_ratio: 0.9
+  
+  # Training parameters
+  n_epoch: 2000
+  batch_size: 16                     # adjusted from original res_rgr (16)
+  num_worker: 10
+  learning_rate: 0.00001             # from res_rgr learning rate
+  
+  # Optimizer settings
+  optimizer: "adam"
+  adam:
+    beta1: 0.9
+    beta2: 0.999
+    eps: 1.0e-8
+    weight_decay: 1.0e-5
+  
+  # Loss function
+  loss_fn: "mse"                     # 'mse', 'l1', 'smooth_l1'
+  
+  # Regularization
+  lam_reg: 2.0e-4                    # L2 regularization weight (from original)
+  
+  # Learning rate scheduler
+  lr_scheduler:
+    type: "StepLR"
+    enabled: true
+    step_size: 1000                  # epochs
+    gamma: 0.1                       # decay factor
+    factor: 0.1                      # for ReduceLROnPlateau
+    patience: 10                     # for ReduceLROnPlateau
+    threshold_mode: 'rel'
+    cooldown: 0
+  
+  # Logging and checkpointing
+  log_per_iter: 50                   # log every N iterations
+  ckp_per_iter: 1000                # save checkpoint every N iterations
+  
+  # Resume training
+  resume_epoch: -1                   # -1 means start from scratch
+  resume_iter: -1
+  
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 100
+    min_delta: 1.0e-4
+
+# Data augmentation
+augmentation:
+  enabled: true
+  random_crop: false
+  random_flip: false
+  color_jitter: true
+  brightness: 0.2
+  contrast: 0.2
+  saturation: 0.2
+  hue: 0.1
+
+# Device settings
+device: "cuda"
+mixed_precision: false

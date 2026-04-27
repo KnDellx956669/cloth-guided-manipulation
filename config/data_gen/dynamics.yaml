@@ -1,0 +1,44 @@
+scene:
+  square_size: 0.5
+  cloth_size: 1.0
+  cloth_resolution: 20              # Particles per side
+  cloth_height: 0.5
+
+  rod_radius: 0.02
+  rod_geom_height: 0.5
+  rod_height_init: 0.5
+  rod_height_min: 0.0
+  rod_height_max: 1.0
+
+  ball_radius: 0.1
+  ball_mass: 0.1
+
+  camera_position: [0.0, 0.0, 2.0]
+  camera_target: [0.0, 0.0, 0.5]
+
+env:
+  headless: true                    # No rendering window
+  image_size: [224, 224]
+  rod_speed: 0.1                    # Max speed per step
+  num_rods: 4
+  mode: "rgb_d"
+
+sim:
+  dt: 0.01667                       # 1/60 Hz
+  substeps: 4
+  gravity: [0.0, 0.0, -9.8]
+
+dataset:
+  folder: "data/dynamics_data"
+
+  # Number of episodes and timesteps
+  n_episode: 1000
+  n_timestep: 10
+  num_worker: 4                     # Number of parallel workers
+
+  # Dynamics state extraction settings
+  num_cloth_keypoints: 32           # Keypoints for explicit state
+  # State representation: 'explicit' or 'particle'
+  # 'explicit': concatenate ball position + cloth keypoints
+  # 'particle': all particles as point cloud
+  state_representation: "explicit"
